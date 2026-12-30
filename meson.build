@@ -49,6 +49,21 @@ if get_option('example')
     subdir('sample')
 endif
 subdir('po')
+
+layout_test = executable(
+    'test-indicator-layout',
+    [
+        'src/Services/IndicatorLayout.vala',
+        'tests/test-indicator-layout.vala',
+    ],
+    dependencies: [glib_dep, gee_dep]
+)
+
+test(
+    'indicator-layout',
+    layout_test,
+    args: [meson.project_source_root() / 'data/indicators.conf']
+)
 vapigen = find_program('vapigen', required: false)
 if vapigen.found()
 	subdir('vapi')

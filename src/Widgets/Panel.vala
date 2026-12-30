@@ -22,6 +22,7 @@ public class Wingpanel.Widgets.Panel : Granite.Bin {
 
     public Services.PopoverManager popover_manager { get; construct; }
 
+    private Services.IndicatorLayout layout;
     private IndicatorBar right_menubar;
     private IndicatorBar left_menubar;
     private IndicatorBar center_menubar;
@@ -47,13 +48,15 @@ public class Wingpanel.Widgets.Panel : Granite.Bin {
         vexpand = true;
         valign = START;
 
-        left_menubar = new IndicatorBar () {
+        layout = Services.IndicatorLayout.load ();
+
+        left_menubar = new IndicatorBar (layout) {
             halign = START
         };
 
-        center_menubar = new IndicatorBar ();
+        center_menubar = new IndicatorBar (layout);
 
-        right_menubar = new IndicatorBar () {
+        right_menubar = new IndicatorBar (layout) {
             halign = END
         };
 
@@ -117,69 +120,69 @@ public class Wingpanel.Widgets.Panel : Granite.Bin {
             return;
         }
 
-        IndicatorEntry? sibling;
-        if (forward) {
-            sibling = get_next_indicator (current);
-        } else {
-            sibling = get_previous_indicator (current);
+        var entries = get_visible_entries ();
+        if (entries.size == 0) {
+            return;
         }
 
-        if (sibling != null) {
-            popover_manager.current_indicator = sibling;
+        var current_index = -1;
+        for (var i = 0; i < entries.size; i++) {
+            if (entries[i] == current) {
+                current_index = i;
+                break;
+            }
         }
+
+        if (current_index == -1) {
+            return;
+        }
+
+        var next_index = forward ?
+            (current_index + 1) % entries.size :
+            (current_index - 1 + entries.size) % entries.size;
+
+        popover_manager.current_indicator = entries[next_index];
     }
 
-    private IndicatorEntry? get_next_indicator (IndicatorEntry current) {
-        Gtk.Widget? sibling = current.get_next_sibling ();
+    private Gee.ArrayList<IndicatorEntry> get_visible_entries () {
+        var entries = new Gee.ArrayList<IndicatorEntry> ();
 
-        if (sibling != null) {
-            return (IndicatorEntry) sibling;
-        }
+        append_bar_entries (left_menubar, entries);
+        append_bar_entries (center_menubar, entries);
+        append_bar_entries (right_menubar, entries);
 
-        switch (current.base_indicator.code_name) {
-            case Indicator.APP_LAUNCHER:
-                return (IndicatorEntry) center_menubar.get_last_child ();
-            case Indicator.DATETIME:
-                return (IndicatorEntry) right_menubar.get_last_child ();
-            default:
-                return (IndicatorEntry) left_menubar.get_last_child ();
-        }
+        return entries;
     }
 
-    private IndicatorEntry? get_previous_indicator (IndicatorEntry current) {
-        Gtk.Widget? sibling = current.get_prev_sibling ();
+    private static void append_bar_entries (Gtk.Widget bar, Gee.ArrayList<IndicatorEntry> entries) {
+        Gtk.Widget? child = bar.get_first_child ();
 
-        if (sibling != null) {
-            return (IndicatorEntry) sibling;
-        }
+        while (child != null) {
+            if (child is IndicatorEntry) {
+                entries.add ((IndicatorEntry) child);
+            }
 
-        switch (current.base_indicator.code_name) {
-            case Indicator.APP_LAUNCHER:
-                return (IndicatorEntry) right_menubar.get_last_child ();
-            case Indicator.DATETIME:
-                return (IndicatorEntry) left_menubar.get_last_child ();
-            default:
-                return (IndicatorEntry) center_menubar.get_last_child ();
+            child = child.get_next_sibling ();
         }
     }
 
     private void add_indicator (Indicator indicator) {
         var indicator_entry = new IndicatorEntry (indicator, popover_manager);
+        var placement = layout.resolve (indicator.code_name);
+        IndicatorBar bar;
 
-        switch (indicator.code_name) {
-            case Indicator.APP_LAUNCHER:
-                indicator_entry.set_transition_type (Gtk.RevealerTransitionType.SLIDE_RIGHT);
-                left_menubar.insert_sorted (indicator_entry);
-                break;
-            case Indicator.DATETIME:
-                indicator_entry.set_transition_type (Gtk.RevealerTransitionType.SLIDE_DOWN);
-                center_menubar.insert_sorted (indicator_entry);
-                break;
-            default:
-                indicator_entry.set_transition_type (Gtk.RevealerTransitionType.SLIDE_LEFT);
-                right_menubar.insert_sorted (indicator_entry);
-                break;
+        if (placement.slot == Services.IndicatorLayout.Slot.LEFT) {
+            indicator_entry.set_transition_type (Gtk.RevealerTransitionType.SLIDE_RIGHT);
+            bar = left_menubar;
+        } else if (placement.slot == Services.IndicatorLayout.Slot.CENTER) {
+            indicator_entry.set_transition_type (Gtk.RevealerTransitionType.SLIDE_DOWN);
+            bar = center_menubar;
+        } else {
+            indicator_entry.set_transition_type (Gtk.RevealerTransitionType.SLIDE_LEFT);
+            bar = right_menubar;
         }
+
+        bar.insert_sorted (indicator_entry);
     }
 
     private void remove_indicator (Indicator indicator) {

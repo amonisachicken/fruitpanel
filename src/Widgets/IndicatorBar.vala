@@ -19,7 +19,11 @@
 
 public class Wingpanel.Widgets.IndicatorBar : Gtk.Box {
     private Gee.List<IndicatorEntry> sorted_items;
-    private Services.IndicatorSorter sorter = new Services.IndicatorSorter ();
+    private Services.IndicatorSorter sorter;
+
+    public IndicatorBar (Services.IndicatorLayout layout) {
+        sorter = new Services.IndicatorSorter (layout);
+    }
 
     construct {
         sorted_items = new Gee.ArrayList<IndicatorEntry> ();
@@ -52,9 +56,17 @@ public class Wingpanel.Widgets.IndicatorBar : Gtk.Box {
     }
 
     public void remove_indicator (Indicator indicator) {
+        var to_remove = new Gee.ArrayList<IndicatorEntry> ();
+
         foreach (var entry in sorted_items) {
             if (entry.base_indicator.code_name == indicator.code_name) {
-                sorted_items.remove (entry);
+                to_remove.add (entry);
+            }
+        }
+
+        foreach (var entry in to_remove) {
+            sorted_items.remove (entry);
+            if (entry.get_parent () == this) {
                 remove (entry);
             }
         }

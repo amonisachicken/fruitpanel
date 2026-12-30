@@ -1,5 +1,9 @@
 # Baseline provenance and verification
 
+This document records the Phase 0 baseline. Phase 1 adds
+`/usr/share/wingpanel/indicators.conf` and bumps the package release; see
+[configuration.md](configuration.md).
+
 ## Source basis
 
 - Upstream tag: `8.0.4`
@@ -70,17 +74,19 @@ A disposable container created from `localhost/cachyos-pantheon-rdp:latest`
 removed `wingpanel`, installed `fruitpanel`, and left reverse dependencies
 satisfied (`pacman -T wingpanel` and
 `pacman -T "libwingpanel-9.so=8-64"` both returned success). This test did not
-start a desktop session; actual panel runtime testing is deferred to Phase 1/3.
-Installation into a real session should still be done in a disposable
-environment because the package replaces the official `wingpanel`.
+start a desktop session. A Phase 1 Xvfb smoke test later confirmed that the
+config-driven placement works at runtime; full Pantheon session testing is
+deferred to Phase 3. Installation into a real session should still be done in
+a disposable environment because the package replaces the official
+`wingpanel`.
 
 ## Inherited issues to keep in mind
 
 - Upstream `src/Widgets/IndicatorBar.vala` removes entries from a
   `Gee.ArrayList` while iterating in `remove_indicator()`. The local
   `wingpanel-indicator-salayatana` project documents this as a crash trigger
-  on wingpanel 8.0.4; configuration reload/layout movement work should avoid
-  or fix that path.
+  on wingpanel 8.0.4. This was fixed in Phase 1 by collecting removals before
+  mutating the list.
 - Upstream `IndicatorManager` documents a FIXME: reloading an indicator module
   in place does not update the already-registered indicator. Not part of the
   layout phase, but relevant if hot-reloading plugins is considered later.

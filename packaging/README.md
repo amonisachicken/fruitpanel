@@ -1,8 +1,9 @@
 # Packaging
 
 `PKGBUILD` builds package `fruitpanel` from the local checkout at
-`packaging/../` (branch `main`). It deliberately installs the same files as
-`wingpanel` and keeps the same library ABI.
+`packaging/../` (branch `main`). It deliberately installs the `wingpanel`
+files at the same paths (plus the default indicator layout config) and keeps
+the same library ABI.
 
 ## Build the package
 

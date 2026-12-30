@@ -49,6 +49,19 @@ meson compile -C build
 
 The current CachyOS host has been verified to build this tree successfully.
 
+Unit tests for the layout parser and default ordering:
+
+```sh
+meson test -C build --print-errorlogs
+```
+
+## Configuration
+
+Indicator placement is configured through a key file; see
+[docs/configuration.md](docs/configuration.md) for the format, search order
+and matching rules. The packaged default is installed at
+`/usr/share/wingpanel/indicators.conf`.
+
 ## Package
 
 A local-development PKGBUILD lives in `packaging/`:
@@ -58,9 +71,10 @@ cd packaging
 makepkg -f
 ```
 
-It builds package `fruitpanel`, installs the same files as `wingpanel`, and
-declares `provides=('wingpanel' 'libwingpanel-9.so')`,
-`conflicts=('wingpanel')`, `replaces=('wingpanel')`.
+It builds package `fruitpanel`, installs the `wingpanel` files at the same
+paths (plus the default indicator layout config), and declares
+`provides=('wingpanel' 'libwingpanel-9.so')`, `conflicts=('wingpanel')`,
+`replaces=('wingpanel')`.
 
 The PKGBUILD currently reads source from this local git checkout
 (`file://${startdir}/..#branch=main`). For a published package, replace that
@@ -69,8 +83,9 @@ source entry with the published repository URL or a release tarball.
 ## Status
 
 - [x] Phase 0: fork baseline, reproducible build, local PKGBUILD, ABI check
-- [ ] Phase 1: configuration parsing, default layout file, initial placement
-- [ ] Phase 2: hot reload, cycle/transition generalization, optional hide/show
+- [x] Phase 1: configuration parsing, default layout file, initial placement,
+      layout-driven cycle/transition
+- [ ] Phase 2: hot reload, optional hide/show, layout-change migration
 - [ ] Phase 3: Pantheon/greeter regression, packaging strategy, release
 
 ## Upstream tracking

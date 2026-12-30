@@ -6,7 +6,7 @@
 
 pkgname=fruitpanel
 pkgver=8.0.4
-pkgrel=6
+pkgrel=7
 pkgdesc='The Pantheon Top Panel (fruitpanel fork)'
 arch=(x86_64)
 url='https://github.com/amonisachicken/fruitpanel'
