@@ -3,6 +3,8 @@
 `fruitpanel` is a Pantheon-compatible fork of
 [elementary/wingpanel](https://github.com/elementary/wingpanel).
 
+Repository: <https://github.com/amonisachicken/fruitpanel>
+
 The goal is to make indicator **placement and ordering configuration-driven**
 instead of compiling `code_name`-specific layout rules into the panel binary,
 while remaining a drop-in replacement for the distribution's `wingpanel`

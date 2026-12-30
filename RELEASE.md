@@ -68,5 +68,7 @@ Details and caveats are in [docs/testing.md](docs/testing.md).
   therefore conflicts with the official package. CachyOS/Arch updates can
   overwrite it unless the fork package is pinned or published from a local
   repository.
-- Public release URLs are not configured in this checkout yet; the PKGBUILD
-  currently uses the local git repository and a placeholder project URL.
+- The repository is published at
+  <https://github.com/amonisachicken/fruitpanel>. The PKGBUILD source entry
+  still points at the local clone (`packaging/../`); for AUR or other public
+  builds, switch it to the published repository URL or a release tarball.
