@@ -85,7 +85,7 @@ source entry with the published repository URL or a release tarball.
 - [x] Phase 0: fork baseline, reproducible build, local PKGBUILD, ABI check
 - [x] Phase 1: configuration parsing, default layout file, initial placement,
       layout-driven cycle/transition
-- [ ] Phase 2: hot reload, optional hide/show, layout-change migration
+- [x] Phase 2: hot reload, optional hide/show, layout-change migration
 - [ ] Phase 3: Pantheon/greeter regression, packaging strategy, release
 
 ## Upstream tracking

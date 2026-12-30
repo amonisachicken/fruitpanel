@@ -10,6 +10,7 @@
 using Wingpanel.Services;
 
 private int failures = 0;
+private int changed_count = 0;
 
 private void check (bool condition, string message) {
     if (!condition) {
@@ -121,6 +122,20 @@ int main (string[] args) {
     expect_placement (case_insensitive, "test-app", IndicatorLayout.Slot.LEFT, 1);
     expect_placement (case_insensitive, "something", IndicatorLayout.Slot.RIGHT, 0);
 
+    // Hidden rules take precedence over placement rules, including exact names.
+    var hidden = load_config (
+        "[hidden]\n" +
+        "order=foo;ayatana-*\n" +
+        "[left]\n" +
+        "order=app-launcher;foo\n" +
+        "[right]\n" +
+        "order=*\n"
+    );
+    expect_placement (hidden, "foo", IndicatorLayout.Slot.HIDDEN, 0);
+    expect_placement (hidden, "ayatana-one", IndicatorLayout.Slot.HIDDEN, 1);
+    expect_placement (hidden, "app-launcher", IndicatorLayout.Slot.LEFT, 0);
+    expect_placement (hidden, "unlisted", IndicatorLayout.Slot.RIGHT, 0);
+
     // A valid file without any rules is not accepted as the active layout.
     var empty_layout = new IndicatorLayout ();
     var empty_loaded = true;
@@ -155,6 +170,20 @@ int main (string[] args) {
         var file_layout = IndicatorLayout.load ();
         check (file_layout.source_path == path, "environment config path should be used");
         expect_placement (file_layout, "test-left", IndicatorLayout.Slot.LEFT, 0);
+
+        file_layout.changed.connect (() => {
+            changed_count++;
+        });
+
+        FileUtils.set_contents (path, "[center]\norder=test-center\n");
+        file_layout.reload ();
+        check (changed_count == 1, "reload should emit changed once for new rules");
+        expect_placement (file_layout, "test-left", IndicatorLayout.Slot.RIGHT, 0);
+        expect_placement (file_layout, "test-center", IndicatorLayout.Slot.CENTER, 0);
+
+        FileUtils.set_contents (path, "[center]\norder=test-center\n");
+        file_layout.reload ();
+        check (changed_count == 1, "reload should not emit changed for identical rules");
     } catch (Error error) {
         check (false, "file lookup test failed: %s".printf (error.message));
     }

@@ -56,7 +56,7 @@ layout_test = executable(
         'src/Services/IndicatorLayout.vala',
         'tests/test-indicator-layout.vala',
     ],
-    dependencies: [glib_dep, gee_dep]
+    dependencies: [glib_dep, gio_dep, gee_dep]
 )
 
 test(

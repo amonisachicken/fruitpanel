@@ -18,26 +18,28 @@
  */
 
 /**
- * Configuration-driven indicator placement and ordering.
+ * Configuration-driven indicator placement, ordering and visibility.
  *
- * The configuration is a key file with [left], [center] and [right]
- * sections. Each section has an ordered "order" string list. Exact names
- * take precedence over wildcard patterns; patterns are matched in section
- * order (left, center, right) and then in list order. Indicators that match
- * neither an exact name nor a pattern fall back to the end of the right
- * slot, sorted by code_name.
+ * The configuration is a key file with [left], [center], [right] and
+ * [hidden] sections. Each section has an ordered "order" string list.
+ * Resolution order is: exact names (hidden, left, center, right), then
+ * wildcard patterns (hidden, left, center, right), then the end of the
+ * right slot. Entries sharing a wildcard rule are sorted by code_name.
  */
 public class Wingpanel.Services.IndicatorLayout : Object {
     public enum Slot {
         LEFT,
         CENTER,
-        RIGHT
+        RIGHT,
+        HIDDEN
     }
 
     public struct Placement {
         public Slot slot;
         public int position;
     }
+
+    public signal void changed ();
 
     private class Rule : Object {
         public string lower_pattern;
@@ -56,6 +58,10 @@ public class Wingpanel.Services.IndicatorLayout : Object {
     private Gee.ArrayList<Rule> pattern_rules = new Gee.ArrayList<Rule> ();
     private Gee.HashMap<string, Rule> exact_rules = new Gee.HashMap<string, Rule> ();
     private int right_entry_count = 0;
+    private string signature = "";
+
+    private Gee.ArrayList<FileMonitor> monitors = new Gee.ArrayList<FileMonitor> ();
+    private uint reload_source_id = 0;
 
     public string? source_path { get; private set; }
 
@@ -64,7 +70,8 @@ public class Wingpanel.Services.IndicatorLayout : Object {
 
     public static IndicatorLayout load () {
         var layout = new IndicatorLayout ();
-        layout.load_search_paths ();
+        layout.read_search_paths ();
+        layout.setup_monitors ();
         return layout;
     }
 
@@ -78,7 +85,28 @@ public class Wingpanel.Services.IndicatorLayout : Object {
     public bool load_from_data (string data) throws GLib.KeyFileError {
         var key_file = new GLib.KeyFile ();
         key_file.load_from_data (data, data.length, GLib.KeyFileFlags.NONE);
-        return parse_key_file (key_file);
+
+        var candidate = new IndicatorLayout ();
+        if (!candidate.parse_key_file (key_file)) {
+            return false;
+        }
+
+        copy_state_from (candidate);
+        source_path = null;
+        return true;
+    }
+
+    /**
+     * Re-read the configuration from disk immediately. A changed signal is
+     * emitted if the effective rules changed.
+     */
+    public void reload () {
+        if (reload_source_id != 0) {
+            GLib.Source.remove (reload_source_id);
+            reload_source_id = 0;
+        }
+
+        reload_from_disk ();
     }
 
     public Placement resolve (string code_name) {
@@ -107,7 +135,27 @@ public class Wingpanel.Services.IndicatorLayout : Object {
         };
     }
 
-    private void load_search_paths () {
+    private void reload_from_disk () {
+        var old_signature = signature;
+
+        var candidate = new IndicatorLayout ();
+        candidate.read_search_paths ();
+        copy_state_from (candidate);
+        setup_monitors ();
+
+        if (signature != old_signature) {
+            debug ("Indicator layout changed; applying new rules");
+            changed ();
+        }
+    }
+
+    private void read_search_paths () {
+        pattern_rules = new Gee.ArrayList<Rule> ();
+        exact_rules = new Gee.HashMap<string, Rule> ();
+        right_entry_count = 0;
+        signature = "";
+        source_path = null;
+
         foreach (var path in get_search_paths ()) {
             if (!GLib.FileUtils.test (path, GLib.FileTest.IS_REGULAR)) {
                 continue;
@@ -117,8 +165,10 @@ public class Wingpanel.Services.IndicatorLayout : Object {
                 var key_file = new GLib.KeyFile ();
                 key_file.load_from_file (path, GLib.KeyFileFlags.NONE);
 
-                if (parse_key_file (key_file)) {
-                    source_path = path;
+                var candidate = new IndicatorLayout ();
+                if (candidate.parse_key_file (key_file)) {
+                    candidate.source_path = path;
+                    copy_state_from (candidate);
                     debug ("Loaded indicator layout from %s", path);
                     return;
                 }
@@ -137,6 +187,7 @@ public class Wingpanel.Services.IndicatorLayout : Object {
         var new_exact_rules = new Gee.HashMap<string, Rule> ();
         var new_right_entry_count = 0;
         var found_any = false;
+        var new_signature = "";
 
         foreach (var group in key_file.get_groups ()) {
             if (!is_known_section (group)) {
@@ -144,7 +195,7 @@ public class Wingpanel.Services.IndicatorLayout : Object {
             }
         }
 
-        foreach (var slot in new Slot[] { Slot.LEFT, Slot.CENTER, Slot.RIGHT }) {
+        foreach (var slot in new Slot[] { Slot.HIDDEN, Slot.LEFT, Slot.CENTER, Slot.RIGHT }) {
             var section = section_name (slot);
             if (!key_file.has_group (section)) {
                 continue;
@@ -177,6 +228,7 @@ public class Wingpanel.Services.IndicatorLayout : Object {
                     }
                 }
 
+                new_signature += "%s:%d:%s;".printf (section, position, rule.lower_pattern);
                 position++;
                 found_any = true;
             }
@@ -193,7 +245,95 @@ public class Wingpanel.Services.IndicatorLayout : Object {
         pattern_rules = new_pattern_rules;
         exact_rules = new_exact_rules;
         right_entry_count = new_right_entry_count;
+        signature = new_signature;
         return true;
+    }
+
+    private void copy_state_from (IndicatorLayout other) {
+        pattern_rules = other.pattern_rules;
+        exact_rules = other.exact_rules;
+        right_entry_count = other.right_entry_count;
+        signature = other.signature;
+        source_path = other.source_path;
+    }
+
+    private void setup_monitors () {
+        foreach (var monitor in monitors) {
+            monitor.cancel ();
+        }
+        monitors.clear ();
+
+        var dirs = new Gee.HashSet<string> ();
+        foreach (var path in get_search_paths ()) {
+            var existing_dir = find_existing_dir (GLib.Path.get_dirname (path));
+            if (existing_dir != null) {
+                dirs.add (existing_dir);
+            }
+        }
+
+        foreach (var dir in dirs) {
+            try {
+                var monitor = File.new_for_path (dir).monitor_directory (
+                    FileMonitorFlags.WATCH_MOVES,
+                    null
+                );
+                monitor.changed.connect (on_monitor_event);
+                monitors.add (monitor);
+            } catch (Error error) {
+                warning ("Unable to monitor indicator layout directory %s: %s", dir, error.message);
+            }
+        }
+    }
+
+    private void on_monitor_event (File file, File? other_file, FileMonitorEvent event_type) {
+        var path = file.get_path ();
+        var other_path = other_file != null ? other_file.get_path () : null;
+
+        if (!affects_layout (path) && !affects_layout (other_path)) {
+            return;
+        }
+
+        schedule_reload ();
+    }
+
+    private void schedule_reload () {
+        if (reload_source_id != 0) {
+            GLib.Source.remove (reload_source_id);
+        }
+
+        reload_source_id = GLib.Timeout.add (200, () => {
+            reload_source_id = 0;
+            reload_from_disk ();
+            return false;
+        });
+    }
+
+    private static bool affects_layout (string? path) {
+        if (path == null || path == "") {
+            return false;
+        }
+
+        foreach (var candidate in get_search_paths ()) {
+            if (candidate == path || candidate.has_prefix (path + "/")) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static string? find_existing_dir (string directory) {
+        var current = directory;
+
+        while (current != "" && !GLib.FileUtils.test (current, GLib.FileTest.IS_DIR)) {
+            var parent = GLib.Path.get_dirname (current);
+            if (parent == current) {
+                return null;
+            }
+            current = parent;
+        }
+
+        return current != "" ? current : null;
     }
 
     private static Gee.List<string> get_search_paths () {
@@ -220,17 +360,25 @@ public class Wingpanel.Services.IndicatorLayout : Object {
         }
 
         path = path.strip ();
-        if (path != "") {
-            paths.add (path);
+        if (path == "") {
+            return;
         }
+
+        if (!GLib.Path.is_absolute (path)) {
+            path = GLib.Path.build_filename (GLib.Environment.get_current_dir (), path);
+        }
+
+        paths.add (path);
     }
 
     private static bool is_known_section (string group) {
-        return group == "left" || group == "center" || group == "right";
+        return group == "hidden" || group == "left" || group == "center" || group == "right";
     }
 
     private static string section_name (Slot slot) {
         switch (slot) {
+            case Slot.HIDDEN:
+                return "hidden";
             case Slot.LEFT:
                 return "left";
             case Slot.CENTER:

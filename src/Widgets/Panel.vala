@@ -23,6 +23,7 @@ public class Wingpanel.Widgets.Panel : Granite.Bin {
     public Services.PopoverManager popover_manager { get; construct; }
 
     private Services.IndicatorLayout layout;
+    private Gee.HashMap<string, IndicatorEntry> indicator_entries;
     private IndicatorBar right_menubar;
     private IndicatorBar left_menubar;
     private IndicatorBar center_menubar;
@@ -49,6 +50,7 @@ public class Wingpanel.Widgets.Panel : Granite.Bin {
         valign = START;
 
         layout = Services.IndicatorLayout.load ();
+        indicator_entries = new Gee.HashMap<string, IndicatorEntry> ();
 
         left_menubar = new IndicatorBar (layout) {
             halign = START
@@ -66,6 +68,8 @@ public class Wingpanel.Widgets.Panel : Granite.Bin {
         box.set_end_widget (right_menubar);
 
         child = box;
+
+        layout.changed.connect (apply_layout);
 
         unowned IndicatorManager indicator_manager = IndicatorManager.get_default ();
         indicator_manager.indicator_added.connect (add_indicator);
@@ -167,28 +171,107 @@ public class Wingpanel.Widgets.Panel : Granite.Bin {
     }
 
     private void add_indicator (Indicator indicator) {
-        var indicator_entry = new IndicatorEntry (indicator, popover_manager);
-        var placement = layout.resolve (indicator.code_name);
-        IndicatorBar bar;
-
-        if (placement.slot == Services.IndicatorLayout.Slot.LEFT) {
-            indicator_entry.set_transition_type (Gtk.RevealerTransitionType.SLIDE_RIGHT);
-            bar = left_menubar;
-        } else if (placement.slot == Services.IndicatorLayout.Slot.CENTER) {
-            indicator_entry.set_transition_type (Gtk.RevealerTransitionType.SLIDE_DOWN);
-            bar = center_menubar;
-        } else {
-            indicator_entry.set_transition_type (Gtk.RevealerTransitionType.SLIDE_LEFT);
-            bar = right_menubar;
+        var existing = indicator_entries.get (indicator.code_name);
+        if (existing != null) {
+            discard_entry (existing);
+            indicator_entries.unset (indicator.code_name);
         }
 
-        bar.insert_sorted (indicator_entry);
+        var entry = new IndicatorEntry (indicator, popover_manager);
+        indicator_entries.set (indicator.code_name, entry);
+        apply_placement (entry, layout.resolve (indicator.code_name));
     }
 
     private void remove_indicator (Indicator indicator) {
+        var entry = indicator_entries.get (indicator.code_name);
+        if (entry != null) {
+            discard_entry (entry);
+            indicator_entries.unset (indicator.code_name);
+            return;
+        }
+
         left_menubar.remove_indicator (indicator);
         center_menubar.remove_indicator (indicator);
         right_menubar.remove_indicator (indicator);
+    }
+
+    private void apply_layout () {
+        popover_manager.close ();
+
+        foreach (var entry in indicator_entries.values) {
+            apply_placement (entry, layout.resolve (entry.base_indicator.code_name));
+        }
+    }
+
+    private void apply_placement (IndicatorEntry entry, Services.IndicatorLayout.Placement placement) {
+        if (placement.slot == Services.IndicatorLayout.Slot.HIDDEN) {
+            if (!entry.suppressed) {
+                entry.set_suppressed_state (true);
+            }
+
+            if (entry.indicator_bar != null) {
+                entry.indicator_bar.remove_entry (entry);
+            }
+
+            return;
+        }
+
+        var target = get_bar_for_slot (placement.slot);
+        entry.set_transition_type (get_transition_for_slot (placement.slot));
+
+        if (entry.suppressed) {
+            if (entry.indicator_bar != null) {
+                entry.indicator_bar.remove_entry (entry);
+            }
+
+            target.insert_sorted (entry);
+            entry.set_suppressed_state (false);
+            return;
+        }
+
+        if (entry.indicator_bar != target) {
+            if (entry.indicator_bar != null) {
+                entry.indicator_bar.remove_entry (entry);
+            }
+
+            target.insert_sorted (entry);
+        } else {
+            target.resort ();
+        }
+    }
+
+    private void discard_entry (IndicatorEntry entry) {
+        if (!entry.suppressed) {
+            entry.set_suppressed_state (true);
+        }
+
+        if (entry.indicator_bar != null) {
+            entry.indicator_bar.remove_entry (entry);
+        }
+    }
+
+    private IndicatorBar get_bar_for_slot (Services.IndicatorLayout.Slot slot) {
+        if (slot == Services.IndicatorLayout.Slot.LEFT) {
+            return left_menubar;
+        }
+
+        if (slot == Services.IndicatorLayout.Slot.CENTER) {
+            return center_menubar;
+        }
+
+        return right_menubar;
+    }
+
+    private static Gtk.RevealerTransitionType get_transition_for_slot (Services.IndicatorLayout.Slot slot) {
+        if (slot == Services.IndicatorLayout.Slot.LEFT) {
+            return Gtk.RevealerTransitionType.SLIDE_RIGHT;
+        }
+
+        if (slot == Services.IndicatorLayout.Slot.CENTER) {
+            return Gtk.RevealerTransitionType.SLIDE_DOWN;
+        }
+
+        return Gtk.RevealerTransitionType.SLIDE_LEFT;
     }
 
     private void update_background (Services.BackgroundState state, uint animation_duration) {

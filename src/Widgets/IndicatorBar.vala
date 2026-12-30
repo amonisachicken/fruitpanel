@@ -37,22 +37,57 @@ public class Wingpanel.Widgets.IndicatorBar : Gtk.Box {
             sorted_items.sort (sorter.compare_func);
         }
 
-        if (item.base_indicator.visible) {
+        if (item.base_indicator.visible && !item.suppressed) {
             Gtk.Widget? previous = null;
             foreach (var i in sorted_items) {
                 if (i == item) {
                     break;
                 }
 
-                if (i.base_indicator.visible) {
+                if (i.base_indicator.visible && !i.suppressed) {
                     previous = i;
                 }
             }
 
-            if (item.get_parent () != this) {
+            if (item.get_parent () == this) {
+                reorder_child_after (item, previous);
+            } else {
                 insert_child_after (item, previous);
             }
         }
+    }
+
+    public void resort () {
+        sorted_items.sort (sorter.compare_func);
+
+        Gtk.Widget? previous = null;
+        foreach (var item in sorted_items) {
+            if (!item.base_indicator.visible || item.suppressed) {
+                if (item.get_parent () == this) {
+                    remove (item);
+                }
+
+                continue;
+            }
+
+            if (item.get_parent () == this) {
+                reorder_child_after (item, previous);
+            } else {
+                insert_child_after (item, previous);
+            }
+
+            previous = item;
+        }
+    }
+
+    public void remove_entry (IndicatorEntry entry) {
+        sorted_items.remove (entry);
+
+        if (entry.get_parent () == this) {
+            remove (entry);
+        }
+
+        entry.indicator_bar = null;
     }
 
     public void remove_indicator (Indicator indicator) {
@@ -65,10 +100,7 @@ public class Wingpanel.Widgets.IndicatorBar : Gtk.Box {
         }
 
         foreach (var entry in to_remove) {
-            sorted_items.remove (entry);
-            if (entry.get_parent () == this) {
-                remove (entry);
-            }
+            remove_entry (entry);
         }
     }
 }

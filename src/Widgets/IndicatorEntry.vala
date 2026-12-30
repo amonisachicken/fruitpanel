@@ -23,6 +23,7 @@ public class Wingpanel.Widgets.IndicatorEntry : Granite.Bin {
 
     public IndicatorBar? indicator_bar;
     public Gtk.Widget display_widget { get; private set; }
+    public bool suppressed { get; private set; default = false; }
 
     private Gtk.Widget _indicator_widget = null;
     public unowned Gtk.Widget indicator_widget {
@@ -76,18 +77,23 @@ public class Wingpanel.Widgets.IndicatorEntry : Granite.Bin {
                 /* order will be changed so close all open popovers */
                 popover_manager.close ();
 
+                if (suppressed) {
+                    set_reveal (false);
+                    return;
+                }
+
                 if (base_indicator.visible) {
                     popover_manager.register_indicator (this);
                     indicator_bar.insert_sorted (this);
-                    set_reveal (base_indicator.visible);
+                    set_reveal (true);
                 } else {
-                    set_reveal (base_indicator.visible);
+                    set_reveal (false);
                     popover_manager.unregister_indicator (this);
                     // reorder indicators when indicator is invisible
                     display_widget.unmap.connect (indicator_unmapped);
                 }
             } else {
-                set_reveal (base_indicator.visible);
+                set_reveal (base_indicator.visible && !suppressed);
             }
         });
 
@@ -115,7 +121,44 @@ public class Wingpanel.Widgets.IndicatorEntry : Granite.Bin {
 
     private void indicator_unmapped () {
         base_indicator.get_display_widget ().unmap.disconnect (indicator_unmapped);
-        indicator_bar.remove (this);
+        if (indicator_bar != null) {
+            indicator_bar.remove (this);
+        }
+    }
+
+    public void set_suppressed_state (bool value) {
+        if (suppressed == value) {
+            return;
+        }
+
+        suppressed = value;
+
+        if (display_widget == null) {
+            return;
+        }
+
+        if (suppressed) {
+            if (popover_manager.get_visible (this)) {
+                popover_manager.close ();
+            }
+
+            set_reveal (false);
+            popover_manager.unregister_indicator (this);
+
+            if (indicator_bar != null && get_parent () == indicator_bar) {
+                indicator_bar.remove (this);
+            }
+        } else if (indicator_bar != null) {
+            if (base_indicator.visible) {
+                popover_manager.register_indicator (this);
+                indicator_bar.insert_sorted (this);
+                set_reveal (true);
+            } else {
+                set_reveal (false);
+            }
+        } else {
+            set_reveal (false);
+        }
     }
 
     public void set_transition_type (Gtk.RevealerTransitionType transition_type) {
