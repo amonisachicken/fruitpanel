@@ -136,6 +136,16 @@ int main (string[] args) {
     expect_placement (hidden, "app-launcher", IndicatorLayout.Slot.LEFT, 0);
     expect_placement (hidden, "unlisted", IndicatorLayout.Slot.RIGHT, 0);
 
+    // Placement exact names still beat hidden wildcards by design.
+    var exact_vs_hidden_wildcard = load_config (
+        "[hidden]\n" +
+        "order=*\n" +
+        "[right]\n" +
+        "order=sound\n"
+    );
+    expect_placement (exact_vs_hidden_wildcard, "sound", IndicatorLayout.Slot.RIGHT, 0);
+    expect_placement (exact_vs_hidden_wildcard, "other", IndicatorLayout.Slot.HIDDEN, 0);
+
     // A valid file without any rules is not accepted as the active layout.
     var empty_layout = new IndicatorLayout ();
     var empty_loaded = true;

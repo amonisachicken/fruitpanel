@@ -1,12 +1,12 @@
 # Maintainer: amonisachicken <amonisachicken@users.noreply.github.com>
 #
-# Development PKGBUILD. It builds from this local git checkout so packaging
-# and source stay in lockstep. Replace the source entry with the published
-# repository URL or a release tarball before publishing the package.
+# Release PKGBUILD. The source entry is pinned to the tag matching
+# pkgver-pkgrel in this local checkout. Replace the source URL with the
+# published repository URL or a release tarball before publishing.
 
 pkgname=fruitpanel
 pkgver=8.0.4
-pkgrel=8
+pkgrel=9
 pkgdesc='The Pantheon Top Panel (fruitpanel fork)'
 arch=(x86_64)
 url='https://github.com/amonisachicken/fruitpanel'
@@ -36,7 +36,7 @@ provides=(
 )
 conflicts=(wingpanel)
 replaces=(wingpanel)
-source=("fruitpanel::git+file://${startdir}/..#branch=main")
+source=("fruitpanel::git+file://${startdir}/..#tag=fruitpanel-${pkgver}-${pkgrel}")
 sha256sums=('SKIP')
 
 build() {

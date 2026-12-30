@@ -1,9 +1,9 @@
 # Packaging
 
 `PKGBUILD` builds package `fruitpanel` from the local checkout at
-`packaging/../` (branch `main`). It deliberately installs the `wingpanel`
-files at the same paths (plus the default indicator layout config) and keeps
-the same library ABI.
+`packaging/../`, pinned to the release tag matching `pkgver-pkgrel`. It
+deliberately installs the `wingpanel` files at the same paths (plus the
+default indicator layout config) and keeps the same library ABI.
 
 ## Build the package
 
@@ -25,17 +25,27 @@ This lets Pantheon packages that depend on `wingpanel` keep working after the
 replacement. Arch makepkg should expand the shared-library provide to the
 versioned soname form (`libwingpanel-9.so=8-64`).
 
-## Development source
+## Source and release workflow
 
-The `source` line points at the local git repository by default:
+The `source` line is pinned to the release tag:
 
 ```bash
-source=("fruitpanel::git+file://${startdir}/..#branch=main")
+source=("fruitpanel::git+file://${startdir}/..#tag=fruitpanel-${pkgver}-${pkgrel}")
 ```
 
-makepkg clones the committed `main` branch, so **commit source changes before
-building a package**. For a published package or AUR upload, change this to the
-published repository URL or a tagged release tarball.
+To build a release package:
+
+1. update `pkgrel` if needed;
+2. commit the tree and create the matching tag
+   `fruitpanel-${pkgver}-${pkgrel}`;
+3. run `makepkg -f`.
+
+For local development before tagging, temporarily use `#branch=main` in the
+source entry or create a temporary tag.
+
+For a published package or AUR upload, change the source URL to the published
+repository URL or a release tarball, then generate `.SRCINFO` with
+`makepkg --printsrcinfo > .SRCINFO`.
 
 ## Installation caution
 

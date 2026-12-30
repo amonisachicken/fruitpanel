@@ -86,7 +86,8 @@ source entry with the published repository URL or a release tarball.
 - [x] Phase 1: configuration parsing, default layout file, initial placement,
       layout-driven cycle/transition
 - [x] Phase 2: hot reload, optional hide/show, layout-change migration
-- [ ] Phase 3: Pantheon/greeter regression, packaging strategy, release
+- [x] Phase 3: Pantheon/greeter regression, packaging strategy, release
+      (see [RELEASE.md](RELEASE.md) and [docs/testing.md](docs/testing.md))
 
 ## Upstream tracking
 
