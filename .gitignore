@@ -1,2 +1,7 @@
 *~
 build/
+packaging/src/
+packaging/pkg/
+packaging/fruitpanel/
+packaging/.SRCINFO
+packaging/*.pkg.tar.*
